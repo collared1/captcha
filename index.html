@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animated CAPTCHA Date Picker</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f2f2f2;
+  display:flex;
+  justify-content:center;
+  align-items:flex-start;
+  min-height:100vh;
+  margin:0;
+  padding:50px 10px;
+}
+
+#captcha-container {
+  background:#fff;
+  border:1px solid #dcdcdc;
+  border-radius:8px;
+  padding:20px 30px;
+  box-shadow:0 2px 5px rgba(0,0,0,0.1);
+  text-align:left;
+  max-width:400px;
+  width:100%;
+  position: relative;
+}
+
+#captcha-box {
+  display:flex;
+  align-items:center;
+  cursor:pointer;
+  padding:10px;
+  border:1px solid #ccc;
+  border-radius:4px;
+  transition: all .3s;
+  position: relative;
+}
+#captcha-box input[type="checkbox"] {
+  width:20px;
+  height:20px;
+  margin-right:10px;
+  cursor:pointer;
+}
+#captcha-box.checked::after {
+  content: '';
+  display:inline-block;
+  width:20px;
+  height:20px;
+  position:absolute;
+  right:10px;
+  background-size:contain;
+  background-repeat:no-repeat;
+}
+
+/* Win / lose styles */
+#captcha-box.win {
+  border-color: #4CAF50;
+  background:#f9fff9;
+}
+#captcha-box.win::after {
+  background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 24 24" fill="%234CAF50" xmlns="http://www.w3.org/2000/svg"><path d="M9 16.17l-3.59-3.59a1 1 0 011.41-1.41L9 13.34l7.17-7.17a1 1 0 011.41 1.41L9 16.17z"/></svg>');
+}
+#captcha-box.lose {
+  border-color: #f44336;
+  background:#fff5f5;
+}
+#captcha-box.lose::after {
+  background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 24 24" fill="%23f44336" xmlns="http://www.w3.org/2000/svg"><path d="M18.3 5.71a1 1 0 00-1.41 0L12 10.59 7.11 5.7A1 1 0 105.7 7.11L10.59 12l-4.88 4.88a1 1 0 101.41 1.41L12 13.41l4.88 4.88a1 1 0 001.41-1.41L13.41 12l4.88-4.88a1 1 0 000-1.41z"/></svg>');
+}
+
+/* Game panel animations */
+#game-container {
+  display:none;
+  margin-top:20px;
+  background:#fff;
+  border:1px solid #dcdcdc;
+  border-radius:8px;
+  padding:20px;
+  box-shadow:0 2px 5px rgba(0,0,0,0.1);
+  text-align:center;
+  transform: translateY(-50px);
+  opacity:0;
+  transition: all .5s ease;
+}
+#game-container.show {
+  display:block;
+  transform: translateY(0);
+  opacity:1;
+}
+#game-container.hide {
+  transform: translateY(-50px);
+  opacity:0;
+}
+
+h2 {
+  margin:0 0 15px;
+  font-size:20px;
+  color:#333;
+}
+#currentDate {
+  font-size:24px;
+  padding:10px;
+  background:#f4f4f4;
+  border:1px solid #ccc;
+  border-radius:6px;
+  margin-bottom:15px;
+  display:inline-block;
+  width:150px;
+}
+button {
+  font-size:16px;
+  padding:10px 20px;
+  margin:5px;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  background:#1976d2;
+  color:white;
+}
+button:disabled {
+  background:#aaa;
+  cursor:not-allowed;
+}
+#message {
+  margin-top:15px;
+  font-weight:bold;
+  color:red;
+}
+</style>
+</head>
+<body>
+
+<div id="captcha-container">
+  <div id="captcha-box">
+    <input type="checkbox" id="captchaCheck">
+    <label for="captchaCheck" style="cursor:pointer; user-select:none;">I am not a robot</label>
+  </div>
+
+  <div id="game-container">
+    <h2 id="goal">Goal: ???</h2>
+    <div id="currentDate"></div><br>
+    <button id="lower">Lower</button>
+    <button id="higher">Higher</button><br>
+    <button id="submit">Submit</button>
+    <div id="message"></div>
+  </div>
+</div>
+
+<script>
+const minDate = new Date(1,0,1);
+const maxDate = new Date(9999,11,31);
+
+let lowerBound = minDate;
+let upperBound = maxDate;
+let currentDate;
+let goalDate;
+let gameOver = false;
+
+const captchaCheck = document.getElementById('captchaCheck');
+const captchaBox = document.getElementById('captcha-box');
+const gameContainer = document.getElementById('game-container');
+const goalDiv = document.getElementById('goal');
+const currentDiv = document.getElementById('currentDate');
+const higherBtn = document.getElementById('higher');
+const lowerBtn = document.getElementById('lower');
+const submitBtn = document.getElementById('submit');
+const message = document.getElementById('message');
+
+function formatDate(date) {
+  return `${date.getMonth()+1}/${date.getDate()}/${date.getFullYear()}`;
+}
+
+function randomDate(min,max) {
+  return new Date(min.getTime() + Math.random()*(max.getTime()-min.getTime()));
+}
+
+function updateDisplay() {
+  currentDiv.textContent = formatDate(currentDate);
+}
+
+captchaCheck.addEventListener('change', () => {
+  if (captchaCheck.checked) {
+    gameContainer.classList.add('show');
+    // Initialize game
+    goalDate = randomDate(minDate,maxDate);
+    goalDiv.textContent = `Goal: ${formatDate(goalDate)}`;
+    lowerBound = minDate;
+    upperBound = maxDate;
+    currentDate = randomDate(lowerBound, upperBound);
+    updateDisplay();
+    gameOver = false;
+    message.textContent = '';
+    higherBtn.disabled = false;
+    lowerBtn.disabled = false;
+    submitBtn.disabled = false;
+    captchaBox.classList.remove('win','lose');
+  }
+});
+
+function endGame(win) {
+  gameOver = true;
+  higherBtn.disabled = true;
+  lowerBtn.disabled = true;
+  submitBtn.disabled = true;
+  gameContainer.classList.add('hide');
+  if(win) captchaBox.classList.add('win');
+  else captchaBox.classList.add('lose');
+  setTimeout(() => { gameContainer.style.display='none'; }, 500);
+}
+
+higherBtn.onclick = ()=>{
+  if(gameOver) return;
+  if(currentDate>goalDate){
+    message.textContent = "You went higher than the goal! You lose!";
+    message.style.color='red';
+    endGame(false);
+    return;
+  }
+  lowerBound = new Date(currentDate.getTime() + 86400000);
+  currentDate = randomDate(lowerBound, upperBound);
+  updateDisplay();
+};
+
+lowerBtn.onclick = ()=>{
+  if(gameOver) return;
+  if(currentDate<goalDate){
+    message.textContent = "You went lower than the goal! You lose!";
+    message.style.color='red';
+    endGame(false);
+    return;
+  }
+  upperBound = new Date(currentDate.getTime() - 86400000);
+  currentDate = randomDate(lowerBound, upperBound);
+  updateDisplay();
+};
+
+submitBtn.onclick = ()=>{
+  if(gameOver) return;
+  if(currentDate.toDateString()===goalDate.toDateString()){
+    message.textContent = "🎉 You won!";
+    message.style.color='green';
+    endGame(true);
+  } else {
+    message.textContent = "Incorrect date, keep trying!";
+    message.style.color='red';
+  }
+};
+</script>
+
+</body>
+</html>
